@@ -928,7 +928,7 @@ function showReport(){
     +'<div style="background:#ddd;border-radius:4px;height:8px;margin-top:8px;overflow:hidden"><div style="background:#27ae60;height:100%;width:'+donePct+'%;border-radius:4px"></div></div>'
     +'<div style="font-size:11px;color:#888;text-align:center;margin-top:4px">'+donePct+'% afgehandeld</div></div>'
     +statRows
-    +'<hr style="margin:12px 0;border:none;border-top:1px solid #eee"><div class="rrow"><span>🚗 Gereden</span><b>'+tripKm.toFixed(1).replace('.',',')+' km</b></div><div class="rrow"><span>⏱️ Rijtijd</span><b>'+elapsed+' min</b></div><hr style="margin:12px 0;border:none;border-top:1px solid #eee"><b style="font-size:13px;color:#27ae60">✅ Vandaag goedgekeurd ('+goedVandaag.length+'):</b><div style="max-height:180px;overflow-y:auto;margin-top:8px">'+goedHtml+'</div><hr style="margin:12px 0;border:none;border-top:1px solid #eee"><b style="font-size:13px;color:var(--nz)">Alle wijzigingen ('+dayLog.length+'):</b><div style="max-height:200px;overflow-y:auto;margin-top:8px">'+logHtml+'</div><button class="rpdf" onclick="downloadPDF()">📄 Download PDF</button><button onclick="$(\'rpt\').classList.remove(\'show\')" class="cbtn" style="background:#eee;color:#333;margin-top:8px">Sluiten</button>';
+    +'<hr style="margin:12px 0;border:none;border-top:1px solid #eee"><div class="rrow"><span>🚗 Gereden</span><b>'+tripKm.toFixed(1).replace('.',',')+' km</b></div><div class="rrow"><span>⏱️ Rijtijd</span><b>'+elapsed+' min</b></div><hr style="margin:12px 0;border:none;border-top:1px solid #eee"><b style="font-size:13px;color:#27ae60">✅ Vandaag goedgekeurd ('+goedVandaag.length+'):</b><div style="max-height:180px;overflow-y:auto;margin-top:8px">'+goedHtml+'</div><hr style="margin:12px 0;border:none;border-top:1px solid #eee"><b style="font-size:13px;color:var(--nz)">Alle wijzigingen ('+dayLog.length+'):</b><div style="max-height:200px;overflow-y:auto;margin-top:8px">'+logHtml+'</div><button class="rpdf" style="background:#27ae60" onclick="showGoedOverzicht()">📑 Overzicht goedgekeurd</button><button class="rpdf" onclick="downloadPDF()">📄 Dagrapport PDF</button><button onclick="$(\'rpt\').classList.remove(\'show\')" class="cbtn" style="background:#eee;color:#333;margin-top:8px">Sluiten</button>';
   $('rpt').classList.add('show');
 }
 function downloadPDF(){
@@ -946,6 +946,102 @@ function downloadPDF(){
   if(dayLog.length===0){doc.text('Geen',14,y)}else{doc.setFillColor(240,240,240);doc.rect(14,y-4,182,7,'F');doc.setTextColor(60,60,60);doc.text('Tijd',16,y);doc.text('Zaak',36,y);doc.text('Van → Naar',130,y);y+=8;dayLog.forEach(function(l){if(y>270){doc.addPage();y=20}doc.setTextColor(60,60,60);doc.text(l.time,16,y);doc.text(doc.splitTextToSize(l.zaak,90)[0],36,y);doc.setTextColor(100,100,100);doc.text(l.from+' → '+l.to,130,y);y+=6})}
   doc.setFontSize(7);doc.setTextColor(150,150,150);doc.text('Waterschap Noorderzijlvest — Oplevercontrole Dagrapport',14,290);doc.text(now.toLocaleString('nl-NL'),196,290,{align:'right'});
   var blob=doc.output('blob');var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='dagrapport_oplevercontrole_'+now.toISOString().split('T')[0]+'.pdf';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},3000);toast('📄 PDF gedownload');
+}
+
+// ═══════════════════════════════════════════
+// OVERZICHT GOEDGEKEURD (per periode) + PDF
+// ═══════════════════════════════════════════
+var goedPeriod=localStorage.getItem('olc_goedperiod')||'maand';
+var GOED_PERIODS=[['dag','Vandaag'],['week','Deze week'],['vorigeweek','Vorige week'],['maand','Deze maand'],['vorigemaand','Vorige maand'],['jaar','Dit jaar'],['alles','Alles']];
+function escH(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function parseNLDatum(v){var m=String(v||'').match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);return m?new Date(+m[3],+m[2]-1,+m[1]):null}
+function fmtD(d){return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear()}
+function periodRange(p){
+  var n=new Date();var t=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  var dow=(t.getDay()+6)%7; // maandag = 0
+  var from=null,to=new Date(t.getFullYear(),t.getMonth(),t.getDate(),23,59,59);
+  if(p==='dag'){from=t}
+  else if(p==='week'){from=new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow)}
+  else if(p==='vorigeweek'){from=new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow-7);to=new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow-1,23,59,59)}
+  else if(p==='maand'){from=new Date(t.getFullYear(),t.getMonth(),1)}
+  else if(p==='vorigemaand'){from=new Date(t.getFullYear(),t.getMonth()-1,1);to=new Date(t.getFullYear(),t.getMonth(),0,23,59,59)}
+  else if(p==='jaar'){from=new Date(t.getFullYear(),0,1)}
+  return{from:from,to:to};
+}
+function periodLabel(p){
+  var r=periodRange(p);var name=(GOED_PERIODS.filter(function(x){return x[0]===p})[0]||['',''])[1];
+  if(!r.from)return name+' (alle goedgekeurde zaken)';
+  return name+' ('+fmtD(r.from)+' t/m '+fmtD(r.to)+')';
+}
+function getGoedList(p){
+  var r=periodRange(p);
+  var list=allData.filter(function(d){
+    if(d.status!=='goed')return false;
+    if(!r.from)return true;
+    var dt=parseNLDatum(d.datum_controle);
+    return dt&&dt>=r.from&&dt<=r.to;
+  });
+  list.sort(function(a,b){
+    var da=parseNLDatum(a.datum_controle),db=parseNLDatum(b.datum_controle);
+    if(da&&db&&da-db!==0)return da-db;
+    if(da&&!db)return -1;if(!da&&db)return 1;
+    return String(a.ozn||'').localeCompare(String(b.ozn||''),'nl',{numeric:true});
+  });
+  return list;
+}
+function setGoedPeriod(p){goedPeriod=p;localStorage.setItem('olc_goedperiod',p);showGoedOverzicht()}
+function showGoedOverzicht(){
+  var list=getGoedList(goedPeriod);
+  var btns=GOED_PERIODS.map(function(x){return'<button class="sbtn '+(goedPeriod===x[0]?'act':'')+'" onclick="setGoedPeriod(\''+x[0]+'\')">'+x[1]+'</button>'}).join('');
+  var rows=list.length===0?'<p style="color:#aaa;font-size:12px;padding:8px 0">Geen goedgekeurde zaken in deze periode</p>'
+    :list.map(function(d){return'<div style="padding:7px 0;border-bottom:1px solid #f0f0f0;font-size:12px"><div style="display:flex;justify-content:space-between;gap:8px"><span>Opl. ZN: <b>'+escH(d.ozn||'-')+'</b></span><span>Verg. ZN: <b>'+escH(d.vzn||'-')+'</b></span></div><div style="color:#555;margin-top:2px">'+escH((d.zaakonderwerp||'').substring(0,80))+'</div><div style="color:#999;font-size:11px">'+escH(d.adres||'')+(d.datum_controle?' · '+escH(d.datum_controle):'')+'</div></div>'}).join('');
+  $('rpc').innerHTML='<h3 style="font-size:16px;color:#0e2f44">📑 Overzicht goedgekeurd</h3>'
+    +'<div style="margin:10px 0 4px;display:flex;flex-wrap:wrap">'+btns+'</div>'
+    +'<div style="font-size:12px;color:#888;margin:8px 0">'+periodLabel(goedPeriod)+'</div>'
+    +'<div style="background:#eafaf1;border-radius:10px;padding:10px;text-align:center;font-size:13px;color:#27ae60;font-weight:700">✅ '+list.length+' goedgekeurd</div>'
+    +'<div style="max-height:260px;overflow-y:auto;margin-top:8px">'+rows+'</div>'
+    +'<button class="rpdf" onclick="downloadGoedPDF()">📄 Download PDF</button>'
+    +'<button onclick="showReport()" class="cbtn" style="background:#eee;color:#333;margin-top:8px">← Terug naar dagrapport</button>'
+    +'<button onclick="$(\'rpt\').classList.remove(\'show\')" class="cbtn" style="background:#eee;color:#333">Sluiten</button>';
+  $('rpt').classList.add('show');
+}
+function downloadGoedPDF(){
+  var list=getGoedList(goedPeriod);
+  if(list.length===0){toast('Geen goedgekeurde zaken in deze periode');return}
+  var jsPDF=window.jspdf.jsPDF;var doc=new jsPDF('l','mm','a4');var now=new Date();var W=297,LM=14,RM=283;
+  var cx={ozn:16,vzn:50,onderwerp:84,adres:190,datum:255};
+  doc.setFillColor(26,82,118);doc.rect(0,0,W,28,'F');doc.setTextColor(255,255,255);
+  doc.setFontSize(16);doc.text('Overzicht goedgekeurde oplevercontroles',LM,13);
+  doc.setFontSize(10);doc.text('Waterschap Noorderzijlvest',LM,20);
+  doc.text('Controleur: Remko Meijer',RM,13,{align:'right'});
+  doc.text(periodLabel(goedPeriod),RM,20,{align:'right'});
+  var y=37;doc.setTextColor(60,60,60);doc.setFontSize(10);
+  doc.text('Aantal goedgekeurd: '+list.length,LM,y);y+=9;
+  function th(){
+    doc.setFillColor(234,250,241);doc.rect(LM,y-4.5,RM-LM,7,'F');
+    doc.setFontSize(9);doc.setTextColor(39,174,96);
+    doc.text('Oplever ZN',cx.ozn,y);doc.text('Vergunning ZN',cx.vzn,y);doc.text('Zaakonderwerp',cx.onderwerp,y);doc.text('Adres',cx.adres,y);doc.text('Datum controle',cx.datum,y);
+    y+=8;
+  }
+  th();doc.setFontSize(8.5);
+  list.forEach(function(d){
+    var lo=doc.splitTextToSize(String(d.zaakonderwerp||'-'),98).slice(0,3);
+    var la=doc.splitTextToSize(String(d.adres||'-'),60).slice(0,3);
+    var n=Math.max(lo.length,la.length,1);var h=n*4+2.5;
+    if(y+h>196){doc.addPage();y=18;th();doc.setFontSize(8.5)}
+    doc.setTextColor(30,30,30);doc.text(String(d.ozn||'-'),cx.ozn,y);doc.text(String(d.vzn||'-'),cx.vzn,y);
+    doc.setTextColor(60,60,60);doc.text(lo,cx.onderwerp,y);doc.text(la,cx.adres,y);
+    doc.setTextColor(100,100,100);doc.text(String(d.datum_controle||'-'),cx.datum,y);
+    doc.setDrawColor(230,230,230);doc.line(LM,y+h-4.5,RM,y+h-4.5);
+    y+=h;
+  });
+  var pages=doc.getNumberOfPages();
+  for(var i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(150,150,150);
+    doc.text('Waterschap Noorderzijlvest — Overzicht goedgekeurde oplevercontroles',LM,205);
+    doc.text(now.toLocaleString('nl-NL')+'  |  Pagina '+i+' van '+pages,RM,205,{align:'right'})}
+  var blob=doc.output('blob');var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;
+  a.download='overzicht_goedgekeurd_'+goedPeriod+'_'+now.toISOString().split('T')[0]+'.pdf';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url)},3000);toast('📄 PDF gedownload');
 }
 
 // ═══════════════════════════════════════════
