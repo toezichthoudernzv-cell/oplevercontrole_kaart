@@ -182,7 +182,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow
         <option value="Duiker">Duiker</option><option value="Dam">Dam</option>
         <option value="Watergang graven">Watergang graven</option><option value="Watergang dempen">Watergang dempen</option><option value="Watergang verbreden">Watergang verbreden</option>
         <option value="Steiger">Steiger</option><option value="Beschoeiing">Beschoeiing</option>
-        <option value="Brug">Brug</option><option value="Vijver">Vijver</option><option value="Uitstroomvoorziening">Uitstroomvoorziening</option><option value="Overig">Overig</option>
+        <option value="Brug">Brug</option><option value="Overkapping">Overkapping</option><option value="Bomen planten en snoeien">Bomen (planten, snoeien, kappen)</option><option value="Vijver">Vijver</option><option value="Uitstroomvoorziening">Uitstroomvoorziening</option><option value="Overig">Overig</option>
       </select>
       <div class="gcond" id="gc-duiker">
         <label>Actie</label>
@@ -210,6 +210,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow
       <div class="gcond" id="gc-brug">
         <label>Actie</label><select id="g-br-actie"><option>Aanleggen</option><option>Verwijderen</option><option>Vervangen</option></select>
         <div class="grow"><div><label>Overspanning (m)</label><input type="number" id="g-br-over" placeholder="5" step="0.1"></div><div><label>Breedte (m)</label><input type="number" id="g-br-br" placeholder="3" step="0.1"></div></div>
+      </div>
+      <div class="gcond" id="gc-overk">
+        <label>Actie</label><select id="g-ok-actie"><option>Plaatsen</option><option>Verwijderen</option><option>Vervangen</option></select>
+        <div class="grow"><div><label>Lengte (m)</label><input type="number" id="g-ok-len" placeholder="6" step="0.1"></div><div><label>Breedte (m)</label><input type="number" id="g-ok-br" placeholder="4" step="0.1"></div></div>
+      </div>
+      <div class="gcond" id="gc-bomen">
+        <label>Actie</label><select id="g-bo-actie"><option>Planten en snoeien</option><option>Planten</option><option>Snoeien</option><option>Kappen</option></select>
+        <div class="grow"><div><label>Aantal bomen</label><input type="number" id="g-bo-aantal" placeholder="5"></div><div><label>Soort (optioneel)</label><input type="text" id="g-bo-soort" placeholder="Els, Es, Wilg..."></div></div>
       </div>
       <div class="gcond" id="gc-uitstr">
         <label>Actie</label><select id="g-ui-actie"><option>Realiseren</option><option>Verwijderen</option><option>Aanpassen</option></select>
@@ -715,6 +723,8 @@ function gSaveDraft(){
     be_actie:$('g-be-actie').value,be_mat:$('g-be-mat').value,be_len:$('g-be-len').value,
     br_actie:$('g-br-actie').value,br_over:$('g-br-over').value,br_br:$('g-br-br').value,
     ui_actie:$('g-ui-actie').value,ui_type:$('g-ui-type').value,
+    ok_actie:$('g-ok-actie').value,ok_len:$('g-ok-len').value,ok_br:$('g-ok-br').value,
+    bo_actie:$('g-bo-actie').value,bo_aantal:$('g-bo-aantal').value,bo_soort:$('g-bo-soort').value,
     ov_txt:$('g-ov-txt').value
   };
   localStorage.setItem(key,JSON.stringify(draft));
@@ -739,6 +749,8 @@ function gLoadDraft(item){
     if(d.br_actie)$('g-br-actie').value=d.br_actie;if(d.br_over)$('g-br-over').value=d.br_over;
     if(d.br_br)$('g-br-br').value=d.br_br;
     if(d.ui_actie)$('g-ui-actie').value=d.ui_actie;if(d.ui_type)$('g-ui-type').value=d.ui_type;
+    if(d.ok_actie)$('g-ok-actie').value=d.ok_actie;if(d.ok_len)$('g-ok-len').value=d.ok_len;if(d.ok_br)$('g-ok-br').value=d.ok_br;
+    if(d.bo_actie)$('g-bo-actie').value=d.bo_actie;if(d.bo_aantal)$('g-bo-aantal').value=d.bo_aantal;if(d.bo_soort)$('g-bo-soort').value=d.bo_soort;
     if(d.ov_txt)$('g-ov-txt').value=d.ov_txt;
     return true;
   }catch(e){return false}
@@ -764,7 +776,7 @@ function openGeobeheer(item){
   gUpdatePreview();$('geo').classList.add('show');
   setTimeout(function(){gShowMiniMap()},400);
 }
-function gShowCond(){document.querySelectorAll('.gcond').forEach(function(el){el.classList.remove('show')});var type=$('g-type').value;var gm={'Duiker':'gc-duiker','Dam':'gc-dam','Watergang graven':'gc-wg','Watergang dempen':'gc-wg','Watergang verbreden':'gc-wg','Steiger':'gc-steiger','Beschoeiing':'gc-besch','Brug':'gc-brug','Vijver':'gc-overig','Uitstroomvoorziening':'gc-uitstr','Overig':'gc-overig'};if(gm[type])$(gm[type]).classList.add('show');gUpdatePreview()}
+function gShowCond(){document.querySelectorAll('.gcond').forEach(function(el){el.classList.remove('show')});var type=$('g-type').value;var gm={'Duiker':'gc-duiker','Dam':'gc-dam','Watergang graven':'gc-wg','Watergang dempen':'gc-wg','Watergang verbreden':'gc-wg','Steiger':'gc-steiger','Beschoeiing':'gc-besch','Brug':'gc-brug','Overkapping':'gc-overk','Bomen planten en snoeien':'gc-bomen','Vijver':'gc-overig','Uitstroomvoorziening':'gc-uitstr','Overig':'gc-overig'};if(gm[type])$(gm[type]).classList.add('show');gUpdatePreview()}
 function gBuildBody(){
   var zn=$('g-zn').value,type=$('g-type').value,ohWie=$('g-oh-wie').value,extra=$('g-extra').value.trim();
   var ohParts=[];
@@ -780,6 +792,8 @@ function gBuildBody(){
     case'Steiger':det=$('g-st-type').value+'e steiger '+$('g-st-actie').value.toLowerCase();if($('g-st-len').value)det+='\nLengte: '+$('g-st-len').value+' m';if($('g-st-br').value)det+=', breedte: '+$('g-st-br').value+' m';break;
     case'Beschoeiing':det='Beschoeiing '+$('g-be-actie').value.toLowerCase();if($('g-be-mat').value)det+='\nMateriaal: '+$('g-be-mat').value;if($('g-be-len').value)det+='\nLengte: '+$('g-be-len').value+' m';break;
     case'Brug':det='Brug '+$('g-br-actie').value.toLowerCase();if($('g-br-over').value)det+='\nOverspanning: '+$('g-br-over').value+' m';if($('g-br-br').value)det+=', breedte: '+$('g-br-br').value+' m';break;
+    case'Overkapping':det='Overkapping '+$('g-ok-actie').value.toLowerCase();if($('g-ok-len').value)det+='\nLengte: '+$('g-ok-len').value+' m';if($('g-ok-br').value)det+=', breedte: '+$('g-ok-br').value+' m';break;
+    case'Bomen planten en snoeien':det='Bomen '+$('g-bo-actie').value.toLowerCase();if($('g-bo-aantal').value)det+='\nAantal: '+$('g-bo-aantal').value;if($('g-bo-soort').value.trim())det+='\nSoort: '+$('g-bo-soort').value.trim();break;
     case'Vijver':var vt=$('g-ov-txt').value.trim();det='Vijver'+(vt?'\n'+vt:'');break;
     case'Uitstroomvoorziening':det='Uitstroomvoorziening '+$('g-ui-actie').value.toLowerCase();if($('g-ui-type').value)det+='\nType: '+$('g-ui-type').value;break;
     case'Overig':det=$('g-ov-txt').value.trim()||'Overig';break;
