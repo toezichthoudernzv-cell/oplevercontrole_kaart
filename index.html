@@ -177,13 +177,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow
     <div class="gcard">
       <h4>🔧 Object</h4>
       <label>Type object</label>
-      <select id="g-type" onchange="gShowCond()">
+      <select id="g-type" onchange="gTypeChanged()">
         <option value="">Selecteer type...</option>
         <option value="Duiker">Duiker</option><option value="Dam">Dam</option>
         <option value="Watergang graven">Watergang graven</option><option value="Watergang dempen">Watergang dempen</option><option value="Watergang verbreden">Watergang verbreden</option>
         <option value="Steiger">Steiger</option><option value="Beschoeiing">Beschoeiing</option>
         <option value="Brug">Brug</option><option value="Overkapping">Overkapping</option><option value="Bomen planten en snoeien">Bomen (planten, snoeien, kappen)</option><option value="Boring">Boring</option><option value="Vijver">Vijver</option><option value="Uitstroomvoorziening">Uitstroomvoorziening</option><option value="Overig">Overig</option>
       </select>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 2px;cursor:pointer"><input type="checkbox" id="g-geo-aan" checked onchange="gApplyGeo()" style="width:18px;height:18px"> Ook melden aan Geobeheer</label>
+      <div id="g-geo-hint" style="font-size:11px;color:#888;margin-bottom:6px"></div>
       <div class="gcond" id="gc-duiker">
         <label>Actie</label>
         <select id="g-d-actie"><option>Plaatsen</option><option>Verwijderen</option><option>Plaatsen en verwijderen</option><option>Vervangen</option></select>
@@ -230,7 +232,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow
       <label style="margin-top:10px">Extra opmerkingen (optioneel)</label>
       <textarea id="g-extra" placeholder="Aanvullende informatie..."></textarea>
     </div>
-    <div class="gcard">
+    <div class="gcard" id="gcard-rd">
       <h4>📍 RD-Coördinaten</h4>
       <p style="font-size:11px;color:#888;margin-bottom:8px">Automatisch berekend uit GPS, of handmatig invullen vanuit GeoWeb</p>
       <div class="grow"><div><label>X (RD)</label><input type="text" id="g-rdx" placeholder="218497,38"></div><div><label>Y (RD)</label><input type="text" id="g-rdy" placeholder="578592,61"></div></div>
@@ -252,7 +254,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow
       </div>
       <div id="g-photos" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
     </div>
-    <div class="gcard">
+    <div class="gcard" id="gcard-oh">
       <h4>👷 Onderhoudsplichtige</h4>
       <label>Type onderhoud</label>
       <div style="display:flex;gap:12px;margin-top:4px;margin-bottom:8px">
@@ -715,7 +717,7 @@ function gSaveDraft(){
   if(!geoItem)return;
   var key='olc_geo_'+(geoItem.ozn||geoItem.vzn||geoItem._row);
   var draft={
-    type:$('g-type').value,
+    type:$('g-type').value,geoAan:$('g-geo-aan').checked,
     rdx:$('g-rdx').value,rdy:$('g-rdy').value,
     ohGewoon:$('g-oh-gewoon').checked,ohBuitengewoon:$('g-oh-buitengewoon').checked,ohWie:$('g-oh-wie').value,
     extra:$('g-extra').value,
@@ -738,7 +740,7 @@ function gLoadDraft(item){
   var s=localStorage.getItem(key);
   if(!s)return false;
   try{var d=JSON.parse(s);
-    if(d.type){$('g-type').value=d.type;gShowCond()}
+    if(d.type){$('g-type').value=d.type;gShowCond();$('g-geo-aan').checked=(d.geoAan!==undefined)?d.geoAan:(GEO_DEFAULT_OFF.indexOf(d.type)<0);gApplyGeo()}
     if(d.rdx)$('g-rdx').value=d.rdx;if(d.rdy)$('g-rdy').value=d.rdy;
     if(d.ohGewoon)$('g-oh-gewoon').checked=d.ohGewoon;if(d.ohBuitengewoon)$('g-oh-buitengewoon').checked=d.ohBuitengewoon;if(d.ohWie)$('g-oh-wie').value=d.ohWie;
     if(d.extra)$('g-extra').value=d.extra;
@@ -772,7 +774,7 @@ function openGeobeheer(item){
   if(item.lat&&item.lng){var rd=wgs84toRD(item.lat,item.lng);$('g-rdx').value=fmtRD(rd.x);$('g-rdy').value=fmtRD(rd.y)}
   else{$('g-rdx').value='';$('g-rdy').value=''}
   // Reset velden
-  $('g-type').selectedIndex=0;$('g-oh-gewoon').checked=false;$('g-oh-buitengewoon').checked=false;$('g-oh-wie').selectedIndex=0;$('g-extra').value='';
+  $('g-type').selectedIndex=0;$('g-geo-aan').checked=true;$('g-oh-gewoon').checked=false;$('g-oh-buitengewoon').checked=false;$('g-oh-wie').selectedIndex=0;$('g-extra').value='';
   document.querySelectorAll('.gcond').forEach(function(el){el.classList.remove('show')});
   // Laad opgeslagen concept
   var hasDraft=gLoadDraft(item);
@@ -781,7 +783,21 @@ function openGeobeheer(item){
   gUpdatePreview();$('geo').classList.add('show');
   setTimeout(function(){gShowMiniMap()},400);
 }
-function gShowCond(){document.querySelectorAll('.gcond').forEach(function(el){el.classList.remove('show')});var type=$('g-type').value;var gm={'Duiker':'gc-duiker','Dam':'gc-dam','Watergang graven':'gc-wg','Watergang dempen':'gc-wg','Watergang verbreden':'gc-wg','Steiger':'gc-steiger','Beschoeiing':'gc-besch','Brug':'gc-brug','Overkapping':'gc-overk','Boring':'gc-boring','Bomen planten en snoeien':'gc-bomen','Vijver':'gc-overig','Uitstroomvoorziening':'gc-uitstr','Overig':'gc-overig'};if(gm[type])$(gm[type]).classList.add('show');gUpdatePreview()}
+function gShowCond(){document.querySelectorAll('.gcond').forEach(function(el){el.classList.remove('show')});var type=$('g-type').value;var gm={'Duiker':'gc-duiker','Dam':'gc-dam','Watergang graven':'gc-wg','Watergang dempen':'gc-wg','Watergang verbreden':'gc-wg','Steiger':'gc-steiger','Beschoeiing':'gc-besch','Brug':'gc-brug','Overkapping':'gc-overk','Boring':'gc-boring','Bomen planten en snoeien':'gc-bomen','Vijver':'gc-overig','Uitstroomvoorziening':'gc-uitstr','Overig':'gc-overig'};if(gm[type])$(gm[type]).classList.add('show');gApplyGeo()}
+var GEO_DEFAULT_OFF=['Bomen planten en snoeien','Boring','Overkapping'];
+var MAIL_GEO='geo-gegevensbeheer@noorderzijlvest.nl',MAIL_VERG='vergunningen@noorderzijlvest.nl';
+function gTypeChanged(){
+  var t=$('g-type').value;
+  $('g-geo-aan').checked=GEO_DEFAULT_OFF.indexOf(t)<0;
+  gShowCond();
+}
+function gApplyGeo(){
+  var geo=$('g-geo-aan').checked;
+  $('gcard-rd').style.display=geo?'':'none';
+  $('gcard-oh').style.display=geo?'':'none';
+  $('g-geo-hint').textContent=geo?('Naar: '+MAIL_GEO+' (cc: '+MAIL_VERG+')'):('Naar: '+MAIL_VERG+' (alleen vergunningen)');
+  gUpdatePreview();
+}
 function gBuildBody(){
   var zn=$('g-zn').value,type=$('g-type').value,ohWie=$('g-oh-wie').value,extra=$('g-extra').value.trim();
   var ohParts=[];
@@ -805,19 +821,23 @@ function gBuildBody(){
     case'Overig':det=$('g-ov-txt').value.trim()||'Overig';break;
     default:det='(niet ingevuld)';
   }
-  var body='Zaaknummer:\n'+(zn||'?')+'\n\nObject:\n'+det+'\n\nRD-coördinaten:\nX: '+rdx+'\nY: '+rdy+'\n\nOnderhoudsplichtige: ('+(ohType||'niet ingevuld')+')\n'+(ohWie||'(niet ingevuld)')+'\n';
+  var geo=$('g-geo-aan').checked;
+  var body;
+  if(geo)body='Zaaknummer:\n'+(zn||'?')+'\n\nObject:\n'+det+'\n\nRD-coördinaten:\nX: '+rdx+'\nY: '+rdy+'\n\nOnderhoudsplichtige: ('+(ohType||'niet ingevuld')+')\n'+(ohWie||'(niet ingevuld)')+'\n';
+  else body='Zaaknummer:\n'+(zn||'?')+'\n\nObject:\n'+det+'\n';
   if(extra)body+='\nExtra opmerkingen:\n'+extra+'\n';
-  body+='\nVergeet niet een schermafbeelding vanuit GeoWEB mee te sturen als bijlage!!!!';
+  if(geo)body+='\nVergeet niet een schermafbeelding vanuit GeoWEB mee te sturen als bijlage!!!!';
   return{body:body,subject:'Oplevercontrole '+(type||'object')+' — ZN '+(zn||'?')}
 }
 function gUpdatePreview(){$('g-prev').textContent=gBuildBody().body}
 function gSendMail(){
   var type=$('g-type').value;if(!type){toast('⚠️ Selecteer een objecttype');return}
   var r=gBuildBody();
-  var to='geo-gegevensbeheer@noorderzijlvest.nl';
-  var cc='vergunningen@noorderzijlvest.nl';
-  window.location.href='mailto:'+to+'?cc='+cc+'&subject='+encodeURIComponent(r.subject)+'&body='+encodeURIComponent(r.body);
-  if(geoItem){geoItem.brief_geo='Ja';writeToSheet(geoItem,'brief_geo');gDeleteDraft(geoItem);gDeletePhotos(geoItem)}
+  var geo=$('g-geo-aan').checked;
+  var to=geo?MAIL_GEO:MAIL_VERG;
+  var ccPart=geo?'cc='+MAIL_VERG+'&':'';
+  window.location.href='mailto:'+to+'?'+ccPart+'subject='+encodeURIComponent(r.subject)+'&body='+encodeURIComponent(r.body);
+  if(geoItem){if(geo){geoItem.brief_geo='Ja';writeToSheet(geoItem,'brief_geo')}gDeleteDraft(geoItem);gDeletePhotos(geoItem)}
   $('geo').classList.remove('show');
   // Toon foto-hint als er foto's zijn
   if(gPhotos.length>0){
