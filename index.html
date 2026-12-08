@@ -2,6 +2,15 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
+<!--
+  Oplevercontrole Kaart - Noorderzijlvest
+  Versie 2.0
+  Eigenaar: Remko Meijer. Gemaakt door Claude (Anthropic) en Remko Meijer.
+  Iedereen mag deze app aanpassen en verbeteren. Deze vermelding van eigenaar,
+  makers en versie moet blijven staan.
+-->
+<meta name="author" content="Remko Meijer">
+<meta name="application-version" content="2.0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -137,6 +146,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow
 <div id="fp">
   <h3>Filters</h3>
   <div id="filters"></div>
+  <div id="layers"></div>
   <hr style="margin:16px 0;border:none;border-top:1px solid #eee">
   <input type="text" id="srch" placeholder="Zoek op onderwerp of adres..." style="width:100%;padding:8px;border:1px solid #ddd;border-radius:8px;font-size:13px" oninput="apply()">
 </div>
@@ -316,6 +326,16 @@ function clearDaylog(){dayLog.length=0;localStorage.removeItem('olc_daylog');toa
 // ═══════════════════════════════════════════
 var map=L.map('map',{zoomControl:false,tap:true,tapTolerance:15}).setView([53.25,6.55],11);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:19}).addTo(map);
+// MIJN GEBIED (KML)
+var GEBIED_LINE=[[53.1535629,6.1761024],[53.1367597,6.1752784],[53.1342881,6.1750038],[53.133629,6.1782997],[53.1290149,6.1859901],[53.1326403,6.1934059],[53.137254,6.2104347],[53.1530688,6.2678383],[53.1624561,6.2936561],[53.164926,6.3046425],[53.1690424,6.3235939],[53.1720059,6.3389747],[53.1799488,6.3669899],[53.1859152,6.3785255],[53.1906055,6.3917091],[53.1943903,6.4142311],[53.1962003,6.4433448],[53.2014653,6.4710853],[53.2043649,6.4886635],[53.2020617,6.5045936],[53.197784,6.5177773],[53.1948222,6.534806],[53.197784,6.5501869],[53.2020617,6.5606239],[53.2056809,6.5760047],[53.2120448,6.5886756],[53.2140944,6.6001603],[53.2274521,6.591825],[53.2345418,6.5836609],[53.2582265,6.5032755],[53.2599871,6.4737056],[53.2608669,6.4462165],[53.2566882,6.4043172],[53.2527456,6.3878332],[53.2542898,6.3717366],[53.2525449,6.3522068],[53.2490464,6.3145237],[53.2427637,6.2516948],[53.2254375,6.2595964],[53.2205768,6.2609712],[53.2238507,6.2851763],[53.2173161,6.2881806],[53.2193419,6.2972363],[53.2124403,6.3006911],[53.2139221,6.316754],[53.1935332,6.3184305],[53.1882227,6.3068229],[53.1814783,6.298037],[53.1791859,6.289096],[53.1828251,6.2868559],[53.1742281,6.2475408],[53.1760495,6.2456518],[53.1742594,6.2366823],[53.1779427,6.2288922],[53.1648381,6.2240959],[53.1642027,6.2201533],[53.1574393,6.2217437],[53.1544952,6.2117245],[53.154644,6.2067152],[53.1579224,6.2067213],[53.158275,6.1950083],[53.1605612,6.1951167],[53.1543346,6.1859521],[53.1535629,6.1761024]];
+var gebiedLayer=L.polyline(GEBIED_LINE,{color:'#000000',weight:2,opacity:.9,interactive:false});
+function setGebied(on){localStorage.setItem('olc_layer_gebied',on?'1':'0');if(on)gebiedLayer.addTo(map);else map.removeLayer(gebiedLayer)}
+// EIGENAAR / VERSIE (niet verwijderen)
+var APP_VERSION='2.0';
+var APP_CREDIT='Oplevercontrole Kaart v'+APP_VERSION+' · Eigenaar: Remko Meijer · Gemaakt door Claude en Remko Meijer · Aanpassen is toegestaan, deze vermelding blijft staan';
+function renderCredit(){['fp','cfgc'].forEach(function(pid){var p=document.getElementById(pid);if(!p)return;var c=p.querySelector('.app-credit');if(!c){c=document.createElement('div');c.className='app-credit';c.setAttribute('style','margin-top:20px;padding-top:10px;border-top:1px solid #eee;font-size:10px;line-height:1.4;color:#888;text-align:center');p.appendChild(c)}if(c.textContent!==APP_CREDIT)c.textContent=APP_CREDIT;if(p.lastElementChild!==c)p.appendChild(c)})}
+function initCredit(){renderCredit();new MutationObserver(renderCredit).observe(document.body,{childList:true,subtree:true,characterData:true});console.info(APP_CREDIT)}
+function initGebied(){var on=localStorage.getItem('olc_layer_gebied')!=='0';var el=$('layers');if(el){el.innerHTML='<h3 style="margin-top:16px">Kaartlagen</h3><label class="fchk"><input type="checkbox" id="chkGebied" '+(on?'checked':'')+'><div class="fdot" style="background:#000">▬</div> Mijn gebied</label>';$('chkGebied').addEventListener('change',function(e){setGebied(e.target.checked)})}setGebied(on)}
 L.control.zoom({position:'bottomleft'}).addTo(map);
 // Noordpijl
 var NorthArrow=L.Control.extend({options:{position:'topright'},onAdd:function(){var d=L.DomUtil.create('div','');d.style.cssText='width:44px;height:44px;background:#fff;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;margin-top:4px';d.innerHTML='<div class="north-arrow-inner" style="transition:transform .5s"><svg width="28" height="28" viewBox="0 0 28 28"><polygon points="14,2 18,16 14,13 10,16" fill="#e74c3c"/><polygon points="14,26 10,16 14,13 18,16" fill="#666"/><text x="14" y="9" text-anchor="middle" font-size="6" font-weight="bold" fill="#fff">N</text></svg></div>';d.title='Noord';return d}});
@@ -488,7 +508,7 @@ var gc=JSON.parse(localStorage.getItem('olc_geocache')||'{}');
 function geocode(addr){var key=addr.toLowerCase().trim();if(gc[key])return Promise.resolve(gc[key]);return fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=nl&limit=1&q='+encodeURIComponent(addr)).then(function(r){return r.json()}).then(function(j){if(j.length>0){var res={lat:parseFloat(j[0].lat),lng:parseFloat(j[0].lon)};gc[key]=res;localStorage.setItem('olc_geocache',JSON.stringify(gc));return res}return null}).catch(function(){return null})}
 var allData=[],filters={};
 function initFilters(){var saved=localStorage.getItem('olc_filters');if(saved){try{filters=JSON.parse(saved)}catch(e){filters={}}}Object.keys(STATUSES).forEach(function(k){if(filters[k]===undefined)filters[k]=DEFAULT_OFF.indexOf(k)===-1})}
-initFilters();
+initFilters();initGebied();initCredit();
 function saveFilters(){localStorage.setItem('olc_filters',JSON.stringify(filters))}
 function detectSeparator(text){var fl=text.split('\n')[0];var c=(fl.match(/,/g)||[]).length;var s=(fl.match(/;/g)||[]).length;return s>c?';':','}
 function parseCSV(text){var sep=detectSeparator(text);var lines=text.split('\n');if(lines.length<2)return[];var hdr=parseCSVLine(lines[0],sep);var rows=[];for(var i=1;i<lines.length;i++){if(!lines[i].trim())continue;var vals=parseCSVLine(lines[i],sep);var obj={};hdr.forEach(function(h,idx){obj[h.trim()]=(vals[idx]||'').trim()});rows.push(obj)}return rows}
